@@ -11,16 +11,9 @@ to insights-upload-processor (consumer) for mapping to HBI `add_host` messages.
 - Incoming Kafka key: the record's `org_id`.
 - Everything under `consumer` is raw data forwarded from Candlepin (filtered by an allow-list).
 
-EN sends these Kafka headers with UTF-8 values:
-
-| Header | Value | Purpose |
-|---|---|---|
-| `org_id` | Payload `org_id`; must also match the incoming Kafka key | Sets the outgoing Kafka key. |
-| `CorrelationID` | `platform_metadata.request_id` | Correlates logs across services. |
-| `consumer_uuid` | `consumer.uuid` | Identifies the host in bridge logs. |
-| `workflow_start` | EN publish time as an RFC 3339 timestamp | Measures bridge latency. |
-
-Only `org_id` is needed for routing; the other headers are for logs and metrics.
+EN sends the `org_id` Kafka header with UTF-8 value, the upload-processor uses this header to
+set the Kafka key on its outgoing messages to HBI. EN can send other Kafka headers which
+won't be used by the insights-upload-processor.
 
 ## Record envelope
 
@@ -31,7 +24,7 @@ Only `org_id` is needed for routing; the other headers are for logs and metrics.
 | `platform_metadata.request_id` | Required UUID string | EN-generated correlation ID, reused by the bridge, upload-processor, HBI, and any attached reference message. |
 | `org_id` | Required nonempty string | Must exactly equal `consumer.owner.key`; do not coerce to an integer or strip leading zeroes. |
 | `reporter` | Required nonempty string | HBI reporter attribution, copied unchanged to `add_host.data.reporter`. EN sends `rhsm-system-profile-bridge`. |
-| `trigger` | Required string | One of `created`, `modified`, `bulk_migration`, `bulk_modification`, `heartbeat`, `enrichment`. Used for logs/metrics only; does not select a different mapping. |
+| `trigger` | Required string | One of `created`, `modified`, `bulk_migration`, `bulk_modification`, `heartbeat`, `system_profile_upload`. Used for logs/metrics only; does not select a different mapping. |
 | `observed_at` | Required RFC 3339 timestamp string with an offset | When EN fetched this consumer snapshot, not the original event time or profile-upload time. Logs/latency only. |
 | `set_display_name` | Required boolean | Whether to copy `consumer.name` into HBI's display name. EN makes this stateful decision. |
 | `consumer` | Required object | The allow-listed projection of the fetched Candlepin consumer. |
@@ -41,21 +34,11 @@ Only `org_id` is needed for routing; the other headers are for logs and metrics.
 
 ## Data availability: absent is not empty
 
-Since `consumer` is just forwarded data from Candlepin,
-we can only make sure these rules apply for `profile` subfields.
-However, EN's Consumer object defaults shouldn't manufacture empty
-fields, if those fields are omitted from Candlepin's ConsumerDTO.
-
-| Representation | Meaning |
-|---|---|
-| Property absent | The data is unavailable, was not collected/requested, or collection failed. Do not infer a value or a deletion. |
-| Property present with `null`, `[]`, or `""` | The data was collected and is explicitly empty, using the source field's empty representation. |
-| Property present with a populated value | The data was collected and has that value. |
-
-This distinction should be preserved recursively. Within an object, absent children means unavailable;
-the presence of the parent does not make every possible child known. For example,
-`profile: {}` supplies no package, module, or repository observations and must not
-be expanded into four empty collections.
+| Data | Omitted | Present but empty or null |
+|---|---|---|
+| `profile` member | Data unavailable; do not infer a deletion or empty values. | `[]` means the list is known to be empty. EN doesn't send `null`s. |
+| `consumer` field (excluding `facts` entries) | Every allow-listed `consumer` field should always be present. If it's missing, do not infer a deletion or empty values. | An empty value or an explicit `null` is a record of absence (e.g., `releaseVer: null` means no pinned release). |
+| Entry in a supplied `consumer.facts` map | An omitted allow-listed fact is a record of absence. Each host upload of facts replaces the full set. | `""` means the host explicitly reported an empty value, so it's a record of absence. Fact values are never `null`. |
 
 ## Forwarding allow-list for `consumer`
 
@@ -118,7 +101,7 @@ the collector reports `gcp_instance_id`, so that key is forwarded as well.
 `profile` is separate from ConsumerDTO. EN supplies available data from its stored
 profile and repository resolution. All four members are optional.
 If data for any member is unavailable, omit it.
-An explicit null or empty array means that member was collected and is empty.
+See [data availability](#data-availability-absent-is-not-empty).
 
 | Field | Populated value | Meaning |
 |---|---|---|
