@@ -152,7 +152,7 @@ Failure example:
 |---|---|---|
 | `APP_NAME` | `insights-puptoo` | Application identity for logging and OTel service name |
 | `GROUP_ID` | `$APP_NAME` | Kafka consumer group identity |
-| `ENABLED_HANDLERS` | *(unset, accept all)* | Comma-separated handler list (e.g. `advisor,compliance,malware-detection`). Unset or empty accepts all registered handlers |
+| `ENABLED_HANDLERS` | *(unset, accept all announce handlers)* | Comma-separated announce handler list (e.g. `advisor,compliance,malware-detection`). Use `rhsm` alone to subscribe to `RHSM_TOPIC`; mixed lists (rhsm + announce) are rejected at startup. |
 | `INVENTORY_TOPIC` | `platform.inventory.host-ingress-p1` (Clowder) | Destination topic for inventory messages |
 | `ANNOUNCE_TOPIC` | `platform.upload.announce` (Clowder) | Source topic for upload messages |
 

@@ -4,8 +4,11 @@ RHINENG-29853 (TDD, this file) / RHINENG-27919 (implementation).
 """
 
 import importlib
+from pathlib import Path
 
+import app_common_python
 import pytest
+from app_common_python.types import TopicConfig
 
 
 def _reload_config(monkeypatch, env_overrides):
@@ -26,6 +29,8 @@ def _reset_env(monkeypatch):
         "SATELLITE_HOST_TTL",
         "BYPASS_PAYLOAD_EXPIRATION",
         "ENABLED_HANDLERS",
+        "KAFKA_AUTO_COMMIT",
+        "RHSM_TOPIC",
     ]:
         monkeypatch.delenv(var, raising=False)
 
@@ -198,6 +203,64 @@ def test_enabled_handlers_empty_string_is_none(monkeypatch):
 def test_enabled_handlers_whitespace_only_is_none(monkeypatch):
     config_mod = _reload_config(monkeypatch, {"ENABLED_HANDLERS": "   "})
     assert config_mod.ENABLED_HANDLERS is None
+
+
+@pytest.mark.parametrize("handlers", ["qpc", "rhsm"])
+def test_auto_commit_config_reflects_the_environment(
+    monkeypatch: pytest.MonkeyPatch, handlers: str
+) -> None:
+    config_mod = _reload_config(
+        monkeypatch, {"ENABLED_HANDLERS": handlers, "KAFKA_AUTO_COMMIT": "true"}
+    )
+    assert config_mod.KAFKA_AUTO_COMMIT is True
+
+
+def test_rhsm_topic_legacy_default_and_override(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    config_mod = _reload_config(monkeypatch, {"CLOWDER_ENABLED": "false"})
+    assert config_mod.RHSM_TOPIC == "platform.upload-processor.rhsm-host-records"
+    config_mod = _reload_config(monkeypatch, {"RHSM_TOPIC": "custom.rhsm"})
+    assert config_mod.RHSM_TOPIC == "custom.rhsm"
+    config_mod = _reload_config(monkeypatch, {"RHSM_TOPIC": ""})
+    assert config_mod.RHSM_TOPIC == ""
+
+
+@pytest.mark.parametrize(
+    "clowder_entry, override, resolved",
+    [
+        (None, None, "platform.upload-processor.rhsm-host-records"),
+        ({}, None, "platform.upload-processor.rhsm-host-records"),
+        ({"name": "resolved.rhsm"}, None, "resolved.rhsm"),
+        ({"name": "resolved.rhsm"}, "", "resolved.rhsm"),
+        ({"name": "resolved.rhsm"}, "custom.rhsm", "custom.rhsm"),
+    ],
+)
+def test_rhsm_topic_clowder_resolution(
+    monkeypatch: pytest.MonkeyPatch,
+    clowder_entry: dict[str, object] | None,
+    override: str | None,
+    resolved: str,
+) -> None:
+    config_path = Path(__file__).resolve().parents[1] / "dev" / "cdappconfig.json"
+    clowder = app_common_python.loadConfig(config_path)
+    topics: dict[str, TopicConfig] = {
+        topic.requestedName: topic for topic in clowder.kafka.topics
+    }
+    if clowder_entry is not None:
+        rhsm_topic = "platform.upload-processor.rhsm-host-records"
+        topics[rhsm_topic] = TopicConfig.dictToObject(
+            {"requestedName": rhsm_topic, **clowder_entry}
+        )
+
+    with monkeypatch.context() as clowder_env:
+        clowder_env.setattr(app_common_python, "LoadedConfig", clowder)
+        clowder_env.setattr(app_common_python, "KafkaTopics", topics)
+        env = {"CLOWDER_ENABLED": "true"}
+        if override is not None:
+            env["RHSM_TOPIC"] = override
+        config_mod = _reload_config(clowder_env, env)
+        assert config_mod.RHSM_TOPIC == resolved
 
 
 # --- log_config() picks up the new vars (AC: "Logged by log_config() when puptoo starts") ---

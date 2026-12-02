@@ -41,15 +41,27 @@ def get_namespace():
         logger.info("Not running in openshift")
 
 
+_rhsm_topic_name: str = "platform.upload-processor.rhsm-host-records"
+RHSM_TOPIC: str
+
 # Shim layer for dual support of using Clowder and Legacy Mode
 if CLOWDER_ENABLED:
     logger.info("Using Clowder Operator...")
     from app_common_python import LoadedConfig, KafkaTopics, KafkaServers
+    from app_common_python.types import TopicConfig
 
     BOOTSTRAP_SERVERS = KafkaServers
     KAFKA_BROKER = LoadedConfig.kafka.brokers[0]
     ANNOUNCE_TOPIC = os.getenv(
         "ANNOUNCE_TOPIC", KafkaTopics["platform.upload.announce"].name
+    )
+    # Existing Clowder configurations may not declare the RHSM topic yet.
+    _rhsm_topic: TopicConfig | None = KafkaTopics.get(_rhsm_topic_name)
+    _clowder_rhsm_topic_name: object = _rhsm_topic.name if _rhsm_topic else None
+    RHSM_TOPIC = os.getenv("RHSM_TOPIC") or (
+        _clowder_rhsm_topic_name
+        if isinstance(_clowder_rhsm_topic_name, str) and _clowder_rhsm_topic_name
+        else _rhsm_topic_name
     )
     INVENTORY_TOPIC = (
         os.getenv("INVENTORY_TOPIC")
@@ -96,6 +108,7 @@ else:
     KAFKA_BROKER = None
     BOOTSTRAP_SERVERS = os.getenv("BOOTSTRAP_SERVERS", "kafka:29092").split(",")
     ANNOUNCE_TOPIC = os.getenv("ANNOUNCE_TOPIC", "platform.upload.announce")
+    RHSM_TOPIC = os.getenv("RHSM_TOPIC", _rhsm_topic_name)
     INVENTORY_TOPIC = os.getenv("INVENTORY_TOPIC", "platform.inventory.host-ingress")
     VALIDATION_TOPIC = os.getenv("VALIDATION_TOPIC", "platform.upload.validation")
     TRACKER_TOPIC = os.getenv("TRACKER_TOPIC", "platform.payload-status")
@@ -131,7 +144,7 @@ NAMESPACE = get_namespace()
 HOSTNAME = os.environ.get("HOSTNAME")
 BUILD_COMMIT = os.getenv("OPENSHIFT_BUILD_COMMIT", "not_in_openshift")
 KAFKA_QUEUE_MAX_KBYTES = os.getenv("KAFKA_QUEUE_MAX_KBYTES", 1024)
-KAFKA_AUTO_COMMIT = os.getenv("KAFKA_AUTO_COMMIT", "").lower() in (
+KAFKA_AUTO_COMMIT: bool = os.getenv("KAFKA_AUTO_COMMIT", "").lower() in (
     "true",
     "t",
     "yes",
@@ -189,11 +202,11 @@ BYPASS_PAYLOAD_EXPIRATION = os.getenv("BYPASS_PAYLOAD_EXPIRATION", "").lower() i
     "yes",
     "y",
 )
-# Comma-separated service headers this pod accepts (e.g. "advisor,compliance").
+# Comma-separated announce handlers (e.g. "advisor,compliance"), or "rhsm" alone.
 # Unset, empty, whitespace-only, or a value with no valid entries after
-# stripping (e.g. "advisor,,  ,") all fail open to None (accept all handlers),
+# stripping (e.g. ",,  ,") all fail open to None (accept all announce handlers),
 # consistent with the unset case, rather than yielding an empty/malformed list.
-ENABLED_HANDLERS = None
+ENABLED_HANDLERS: list[str] | None = None
 _enabled_handlers_env = os.getenv("ENABLED_HANDLERS")
 if _enabled_handlers_env:
     _enabled_handlers_parsed = [

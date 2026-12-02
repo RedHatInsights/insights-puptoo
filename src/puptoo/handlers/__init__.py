@@ -19,10 +19,8 @@ def register(service: str, handler_cls: type[BaseHandler]) -> None:
 
 
 def get_handler(service: str) -> BaseHandler | None:
-    if (
-        getattr(config, "ENABLED_HANDLERS", None) is not None
-        and service not in config.ENABLED_HANDLERS
-    ):
+    enabled_handlers: list[str] | None = getattr(config, "ENABLED_HANDLERS", None)
+    if enabled_handlers is not None and service not in enabled_handlers:
         return None
     handler_cls = _REGISTRY.get(service)
     if handler_cls is None:
@@ -30,7 +28,7 @@ def get_handler(service: str) -> BaseHandler | None:
     return handler_cls()
 
 
-from . import advisor, compliance, qpc  # noqa: E402, F401
+from . import advisor, compliance, qpc, rhsm  # noqa: E402, F401
 
 
 def is_known_service(service: str) -> bool:

@@ -9,7 +9,7 @@ from .auth import kafka_auth_config
 
 logger = logging.getLogger(config.APP_NAME)
 
-producer = None
+producer: Producer | None = None
 
 
 def init_producer():

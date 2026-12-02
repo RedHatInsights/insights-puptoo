@@ -27,12 +27,16 @@ logger = logging.getLogger(config.APP_NAME)
 FLAG_FALLBACK_VALUES: dict[str, bool] = {
     "puptoo.qpc-processing-enabled": True,
     "puptoo.qpc-hosts-transformation": True,
+    "puptoo.rhsm-processing-enabled": False,
+    "puptoo.rhsm-publish-enabled": False,
 }
 
 # Maps each flag to the env var that overrides its hardcoded default.
 FLAG_ENV_VARS: dict[str, str] = {
     "puptoo.qpc-processing-enabled": "QPC_PROCESSING_ENABLED",
     "puptoo.qpc-hosts-transformation": "QPC_HOSTS_TRANSFORMATION_ENABLED",
+    "puptoo.rhsm-processing-enabled": "RHSM_PROCESSING_ENABLED",
+    "puptoo.rhsm-publish-enabled": "RHSM_PUBLISH_ENABLED",
 }
 
 _TRUTHY = frozenset(("true", "t", "yes", "y", "1"))
