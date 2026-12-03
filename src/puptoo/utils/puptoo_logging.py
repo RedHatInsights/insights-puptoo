@@ -9,6 +9,7 @@ from . import config
 
 
 threadctx = local()
+NO_REQUEST_CONTEXT = {"request_id": None, "account": None, "org_id": None}
 
 
 def clowder_config():
@@ -113,21 +114,15 @@ class ContextualFilter(logging.Filter):
     around the request_id for each log message
     """
 
-    def filter(self, log_record):
-        try:
-            log_record.request_id = threadctx.request_id
-        except Exception:
-            log_record.request_id = "-1"
-
-        try:
-            log_record.account = threadctx.account
-        except Exception:
-            log_record.account = "000001"
-
-        try:
-            log_record.org_id = threadctx.org_id
-        except Exception:
-            log_record.org_id = "000001"
+    def filter(self, log_record: logging.LogRecord) -> bool:
+        # Explicit context, including None for group-wide logs, takes precedence.
+        log_record.__dict__.setdefault(
+            "request_id", getattr(threadctx, "request_id", "-1")
+        )
+        log_record.__dict__.setdefault(
+            "account", getattr(threadctx, "account", "000001")
+        )
+        log_record.__dict__.setdefault("org_id", getattr(threadctx, "org_id", "000001"))
 
         log_record.trace_id, log_record.span_id = _get_trace_context()
 

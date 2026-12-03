@@ -17,6 +17,7 @@ from src.puptoo.exceptions import (
 )
 from src.puptoo.handlers import _REGISTRY
 from src.puptoo.handlers.base import FactsHandler, _get_staletime
+from src.puptoo.utils.puptoo_logging import ContextualFilter, threadctx
 
 
 @freeze_time("2019-7-23")
@@ -317,6 +318,70 @@ def _poll_records(consumer: MagicMock, *records: MagicMock) -> None:
         return record
 
     consumer.poll.side_effect = poll
+
+
+@pytest.mark.parametrize(
+    ("method", "operation"),
+    [("flush", "flush producer"), ("commit", "commit consumer offsets")],
+)
+def test_finalization_failure_logs_current_record(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    kafka_clients: tuple[MagicMock, MagicMock, MagicMock],
+    method: str,
+    operation: str,
+) -> None:
+    consumer, producer, _ = kafka_clients
+    monkeypatch.setattr(app.config, "RHSM_ONLY", False)
+    for field in ("request_id", "account", "org_id"):
+        monkeypatch.setattr(threadctx, field, f"previous-{field}", raising=False)
+    monkeypatch.setattr(
+        caplog.handler, "filters", [*caplog.handler.filters, ContextualFilter()]
+    )
+    topic = app.config.ANNOUNCE_TOPIC
+    _poll_records(consumer, _kafka_record(topic, b"{}"))
+    error = RuntimeError("Kafka finalization failed")
+    if method == "flush":
+        producer.flush.side_effect = error
+    else:
+        consumer.commit.side_effect = error
+
+    app.main()
+
+    expected = (
+        f"Failed to {operation} while finalizing Kafka record "
+        f"[topic={topic} partition=3 offset=12]"
+    )
+    for message in (expected, "Puptoo failed with Error"):
+        failure = next(log for log in caplog.records if log.getMessage() == message)
+        assert failure.exc_info is not None
+        assert failure.exc_info[1] is error
+        assert (failure.request_id, failure.account, failure.org_id) == (
+            None,
+            None,
+            None,
+        )
+    consumer.poll.assert_called_once_with(1.0)
+    producer.flush.assert_called_once_with()
+    if method == "flush":
+        consumer.commit.assert_not_called()
+    else:
+        consumer.commit.assert_called_once_with()
+
+
+def test_auto_commit_still_flushes_without_manual_commit(
+    monkeypatch: pytest.MonkeyPatch,
+    kafka_clients: tuple[MagicMock, MagicMock, MagicMock],
+) -> None:
+    consumer, producer, _ = kafka_clients
+    monkeypatch.setattr(app.config, "RHSM_ONLY", False)
+    monkeypatch.setattr(app.config, "KAFKA_AUTO_COMMIT", True)
+    _poll_records(consumer, _kafka_record(app.config.ANNOUNCE_TOPIC, b"{}"))
+
+    app.main()
+
+    assert producer.flush.call_args_list == [call(), call()]
+    consumer.commit.assert_not_called()
 
 
 @pytest.mark.parametrize("headers", [None, [("service", b"qpc")]])

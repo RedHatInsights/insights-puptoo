@@ -269,15 +269,30 @@ def main():
                     extra=extra,
                 )
             finally:
-                producer.flush()
-                if not config.KAFKA_AUTO_COMMIT:
-                    consumer.commit()
+                operation = "flush producer"
+                try:
+                    producer.flush()
+                    if not config.KAFKA_AUTO_COMMIT:
+                        operation = "commit consumer offsets"
+                        consumer.commit()
+                except Exception:
+                    logger.exception(
+                        "Failed to %s while finalizing Kafka record [topic=%s partition=%s offset=%s]",
+                        operation,
+                        msg.topic(),
+                        msg.partition(),
+                        msg.offset(),
+                        extra=extra or puptoo_logging.NO_REQUEST_CONTEXT,
+                    )
+                    raise
 
         logger.info("Shutdown signal received; closing consumer and flushing producer")
         consumer.close()
         producer.flush()
     except Exception:
-        logger.exception("Puptoo failed with Error")
+        logger.exception(
+            "Puptoo failed with Error", extra=puptoo_logging.NO_REQUEST_CONTEXT
+        )
 
 
 if __name__ == "__main__":
