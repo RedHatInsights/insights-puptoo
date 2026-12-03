@@ -8,6 +8,7 @@ from opentelemetry import trace
 from opentelemetry.trace import SpanKind
 from prometheus_client import Summary, start_http_server
 from redis import Redis
+from redis.exceptions import RedisError
 
 from .exceptions import RetryExhaustedException
 from .handlers import get_handler
@@ -226,14 +227,26 @@ def main():
                     },
                 ) as span:
                     try:
-                        with tracer.start_as_current_span(
-                            "puptoo.redis_retry_check",
-                        ):
-                            logger.info(
-                                "Checking retry count for request_id=%s",
+                        try:
+                            with tracer.start_as_current_span(
+                                "puptoo.redis_retry_check"
+                            ):
+                                logger.info(
+                                    "Checking retry count for request_id=%s",
+                                    extra["request_id"],
+                                )
+                                handle_retries(redis, extra["request_id"])
+                        except RedisError:
+                            logger.warning(
+                                "Redis retry check failed; continuing without retry tracking "
+                                "[request_id=%s topic=%s partition=%s offset=%s]",
                                 extra["request_id"],
+                                msg.topic(),
+                                msg.partition(),
+                                msg.offset(),
+                                extra=extra,
+                                exc_info=True,
                             )
-                            handle_retries(redis, extra["request_id"])
                         handler.handle(
                             payload, service, extra, send_message=send_message
                         )

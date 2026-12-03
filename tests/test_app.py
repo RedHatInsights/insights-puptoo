@@ -5,6 +5,9 @@ from unittest.mock import MagicMock, call, patch
 import pytest
 from confluent_kafka import KafkaError
 from freezegun import freeze_time
+from redis.exceptions import ConnectionError as RedisConnectionError
+from redis.exceptions import ReadOnlyError, RedisError
+from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from src.puptoo import app
 from src.puptoo.exceptions import (
@@ -406,6 +409,87 @@ def test_announce_consumer_routes_by_header(
         send_message=app.send_message,
     )
     redis.get.assert_called_once_with("qpc-req")
+
+
+@pytest.mark.parametrize(
+    ("service", "redis_method", "error_type"),
+    [
+        ("qpc", "get", RedisConnectionError),
+        ("qpc", "set", ReadOnlyError),
+        ("rhsm", "set", RedisTimeoutError),
+        ("rhsm", "set", ReadOnlyError),
+    ],
+)
+def test_redis_error_runs_handler_before_committing(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    kafka_clients: tuple[MagicMock, MagicMock, MagicMock],
+    service: str,
+    redis_method: str,
+    error_type: type[RedisError],
+) -> None:
+    consumer, producer, redis = kafka_clients
+    monkeypatch.setattr(app.config, "RHSM_ONLY", service == "rhsm")
+    monkeypatch.setattr(app.config, "ENABLED_HANDLERS", [service])
+    error = error_type("Redis unavailable")
+    getattr(redis, redis_method).side_effect = error
+    handle = MagicMock()
+    monkeypatch.setattr(_REGISTRY[service], "handle", handle)
+
+    if service == "rhsm":
+        topic = app.config.RHSM_TOPIC
+        record = _kafka_record(topic, b'{"platform_metadata": {"request_id": "req-1"}}')
+    else:
+        topic = app.config.ANNOUNCE_TOPIC
+        record = _kafka_record(
+            topic, b'{"request_id": "req-1"}', headers=[("service", b"qpc")]
+        )
+    _poll_records(consumer, record)
+    calls = MagicMock()
+    calls.attach_mock(handle, "handle")
+    calls.attach_mock(producer.flush, "flush")
+    calls.attach_mock(consumer.commit, "commit")
+
+    with caplog.at_level("WARNING", logger=app.logger.name):
+        app.main()
+
+    assert [entry[0] for entry in calls.mock_calls] == [
+        "handle",
+        "flush",
+        "commit",
+        "flush",
+    ]
+    warning_message = (
+        "Redis retry check failed; continuing without retry tracking "
+        f"[request_id=req-1 topic={topic} partition=3 offset=12]"
+    )
+    warning = next(log for log in caplog.records if log.getMessage() == warning_message)
+    assert warning.exc_info is not None
+    assert warning.exc_info[1] is error
+
+
+def test_redis_retry_limit_still_skips_handler(
+    monkeypatch: pytest.MonkeyPatch,
+    kafka_clients: tuple[MagicMock, MagicMock, MagicMock],
+) -> None:
+    consumer, _, redis = kafka_clients
+    monkeypatch.setattr(app.config, "RHSM_ONLY", False)
+    monkeypatch.setattr(app.config, "ENABLED_HANDLERS", ["qpc"])
+    redis.get.return_value = b"3"
+    handle = MagicMock()
+    monkeypatch.setattr(_REGISTRY["qpc"], "handle", handle)
+    record = _kafka_record(
+        app.config.ANNOUNCE_TOPIC,
+        b'{"request_id": "req-1"}',
+        headers=[("service", b"qpc")],
+    )
+    _poll_records(consumer, record)
+
+    app.main()
+
+    redis.get.assert_called_once_with("req-1")
+    handle.assert_not_called()
+    consumer.commit.assert_called_once_with()
 
 
 @pytest.mark.parametrize("disable_redis", [False, True])
