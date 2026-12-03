@@ -1,4 +1,5 @@
 import json
+from collections.abc import Iterator
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -37,10 +38,10 @@ class YumHandler(FactsHandler):
 
 
 @pytest.fixture(autouse=True)
-def clean_registry():
+def clean_registry() -> Iterator[dict[str, type[BaseHandler]]]:
     saved = dict(_REGISTRY)
     _REGISTRY.clear()
-    yield
+    yield saved
     _REGISTRY.clear()
     _REGISTRY.update(saved)
 
@@ -566,3 +567,29 @@ def test_qpc_handle_skip_counts_as_success(
     mock_metrics.msg_processed_success.labels.assert_called_with("qpc")
     mock_metrics.msg_processed_success.labels.return_value.inc.assert_called_once()
     mock_metrics.msg_processed_failure.labels.return_value.inc.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("processing_flag", "expected_log"),
+    [
+        ("false", "RHSM processing disabled by feature flag"),
+        ("true", "RHSM processing enabled; received record"),
+    ],
+)
+def test_rhsm_handler_checks_processing_flag(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    clean_registry: dict[str, type[BaseHandler]],
+    processing_flag: str,
+    expected_log: str,
+) -> None:
+    monkeypatch.setenv("RHSM_PROCESSING_ENABLED", processing_flag)
+    monkeypatch.setenv("RHSM_PUBLISH_ENABLED", "true")
+    send = MagicMock()
+    rhsm_handler = clean_registry["rhsm"]()
+
+    with caplog.at_level("DEBUG", logger=type(rhsm_handler).__module__):
+        rhsm_handler.handle({}, "rhsm", {}, send_message=send)
+
+    assert caplog.messages == [expected_log]
+    send.assert_not_called()

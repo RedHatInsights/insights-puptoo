@@ -166,8 +166,12 @@ def extract_context_from_kafka_message(msg):
 
     carrier = {}
     for key, value in headers:
-        if key in ("traceparent", "tracestate"):
+        if value is None or key not in ("traceparent", "tracestate"):
+            continue
+        try:
             carrier[key] = value.decode("utf-8") if isinstance(value, bytes) else value
+        except UnicodeDecodeError:
+            continue
 
     if not carrier:
         return None

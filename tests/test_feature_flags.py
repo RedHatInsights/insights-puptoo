@@ -49,6 +49,24 @@ class TestEnvVarOverrides:
             assert get_flag_value("puptoo.qpc-processing-enabled") is False
 
 
+@pytest.mark.parametrize(
+    ("flag", "env_var"),
+    [
+        ("puptoo.rhsm-processing-enabled", "RHSM_PROCESSING_ENABLED"),
+        ("puptoo.rhsm-publish-enabled", "RHSM_PUBLISH_ENABLED"),
+    ],
+)
+def test_rhsm_flags_default_off_and_accept_overrides(
+    monkeypatch: pytest.MonkeyPatch, flag: str, env_var: str
+) -> None:
+    monkeypatch.delenv(env_var, raising=False)
+    assert get_flag_value(flag) is False
+    monkeypatch.setenv(env_var, "true")
+    assert get_flag_value(flag) is True
+    monkeypatch.setenv(env_var, "false")
+    assert get_flag_value(flag) is False
+
+
 class TestGetFlagValueAndFallback:
     def test_returns_env_value_not_using_fallback(self, monkeypatch):
         monkeypatch.setenv("QPC_PROCESSING_ENABLED", "false")
