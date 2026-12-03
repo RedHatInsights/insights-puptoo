@@ -574,7 +574,13 @@ def test_extract_context_returns_valid_context_with_traceparent(monkeypatch):
     _cleanup_telemetry(monkeypatch)
 
 
-def test_extract_context_with_traceparent_and_tracestate(monkeypatch):
+@pytest.mark.parametrize(
+    ("tracestate", "expected"),
+    [(b"rojo=00f067aa0ba902b7", "00f067aa0ba902b7"), (b"\xff", None)],
+)
+def test_extract_context_with_traceparent_and_tracestate(
+    monkeypatch, tracestate, expected
+):
     from opentelemetry import trace
 
     telemetry_mod = _reload_telemetry(
@@ -587,14 +593,15 @@ def test_extract_context_with_traceparent_and_tracestate(monkeypatch):
             "traceparent",
             b"00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01",
         ),
-        ("tracestate", b"rojo=00f067aa0ba902b7"),
+        ("tracestate", tracestate),
     ]
     ctx = telemetry_mod.extract_context_from_kafka_message(msg)
     assert ctx is not None
 
     span = trace.get_current_span(ctx)
     span_ctx = span.get_span_context()
-    assert span_ctx.trace_state.get("rojo") == "00f067aa0ba902b7"
+    assert span_ctx.is_valid
+    assert span_ctx.trace_state.get("rojo") == expected
     _cleanup_telemetry(monkeypatch)
 
 

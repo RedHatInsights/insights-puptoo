@@ -9,7 +9,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import ReadOnlyError, RedisError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 
-from src.puptoo import app
+from src.puptoo import app, telemetry
 from src.puptoo.exceptions import (
     FailExtractException,
     FailUploadException,
@@ -279,9 +279,7 @@ def kafka_clients(
         app, "instrument_kafka_producer", MagicMock(return_value=producer)
     )
     monkeypatch.setattr(app, "redis_client", MagicMock(return_value=redis))
-    monkeypatch.setattr(
-        app, "extract_context_from_kafka_message", MagicMock(return_value=None)
-    )
+    monkeypatch.setattr(telemetry, "OTEL_ENABLED", False)
     for name in ("init_otel", "instrument_outbound_http", "write_kafka_cert"):
         monkeypatch.setattr(app, name, MagicMock())
     monkeypatch.setattr(app.config, "DISABLE_PROMETHEUS", True)
@@ -474,6 +472,51 @@ def test_announce_consumer_routes_by_header(
         send_message=app.send_message,
     )
     redis.get.assert_called_once_with("qpc-req")
+
+
+@pytest.mark.parametrize(
+    ("service", "value"),
+    [
+        ("qpc", b'{"request_id": "req-1"}'),
+        ("rhsm", b'{"platform_metadata": {"request_id": "req-1"}}'),
+    ],
+)
+def test_consumer_ignores_non_utf8_traceparent(
+    monkeypatch: pytest.MonkeyPatch,
+    kafka_clients: tuple[MagicMock, MagicMock, MagicMock],
+    service: str,
+    value: bytes,
+) -> None:
+    consumer, producer, _ = kafka_clients
+    rhsm_only = service == "rhsm"
+    monkeypatch.setattr(app.config, "RHSM_ONLY", rhsm_only)
+    monkeypatch.setattr(app.config, "ENABLED_HANDLERS", [service])
+    monkeypatch.setattr(telemetry, "OTEL_ENABLED", True)
+    monkeypatch.setattr(telemetry, "OTEL_MQ_ENABLED", True)
+    tracer = MagicMock()
+    monkeypatch.setattr(app, "tracer", tracer)
+    handle = MagicMock()
+    monkeypatch.setattr(_REGISTRY[service], "handle", handle)
+
+    topic = app.config.RHSM_TOPIC if rhsm_only else app.config.ANNOUNCE_TOPIC
+    headers = [("traceparent", b"\xff")]
+    if not rhsm_only:
+        headers.append(("service", service.encode("utf-8")))
+    _poll_records(consumer, _kafka_record(topic, value, headers=headers))
+    calls = MagicMock()
+    calls.attach_mock(handle, "handle")
+    calls.attach_mock(producer.flush, "flush")
+    calls.attach_mock(consumer.commit, "commit")
+
+    app.main()
+
+    assert [entry[0] for entry in calls.mock_calls] == [
+        "handle",
+        "flush",
+        "commit",
+        "flush",
+    ]
+    assert tracer.start_as_current_span.call_args_list[0].kwargs["context"] is None
 
 
 @pytest.mark.parametrize(
