@@ -46,6 +46,7 @@ Handlers are registered via the `@handler("service")` decorator in
 - **compliance**: extracts canonical facts, forwards to inventory (no system-profile processing)
 - **malware-detection**: identical to compliance (subclasses `ComplianceHandler`)
 - **qpc**: processes QPC/Discovery reports, transforming hosts for inventory ingestion
+- **rhsm**: accepts RHSM records from `RHSM_TOPIC` without processing host data or publishing (WIP)
 
 ### QPC Processing
 
@@ -152,9 +153,12 @@ Failure example:
 |---|---|---|
 | `APP_NAME` | `insights-puptoo` | Application identity for logging and OTel service name |
 | `GROUP_ID` | `$APP_NAME` | Kafka consumer group identity |
-| `ENABLED_HANDLERS` | *(unset, accept all)* | Comma-separated handler list (e.g. `advisor,compliance,malware-detection`). Unset or empty accepts all registered handlers |
+| `ENABLED_HANDLERS` | *(unset, accept all announce handlers)* | Comma-separated handler list (e.g. `advisor,compliance,malware-detection`). Select `rhsm` by itself to consume from `RHSM_TOPIC` |
 | `INVENTORY_TOPIC` | `platform.inventory.host-ingress-p1` (Clowder) | Destination topic for inventory messages |
 | `ANNOUNCE_TOPIC` | `platform.upload.announce` (Clowder) | Source topic for upload messages |
+| `RHSM_TOPIC` | `platform.upload-processor.rhsm-host-records` | Source topic for RHSM records, resolved through Clowder when available |
+| `RHSM_PROCESSING_ENABLED` | `false` | Enables the RHSM handler's processing path. The consumer still reads records and advances offsets when processing is disabled. |
+| `RHSM_PUBLISH_ENABLED` | `false` | Switch for publishing RHSM host records to HBI. |
 
 ### QPC Configuration
 

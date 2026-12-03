@@ -7,6 +7,8 @@ logger = logging.getLogger(APP_NAME)
 
 CLOWDER_ENABLED = os.getenv("CLOWDER_ENABLED", "").lower() in ("true", "t", "yes", "y")
 
+_rhsm_topic_name = "platform.upload-processor.rhsm-host-records"
+
 
 #  RHINENG-30160: names carrying any of these tokens hold a credential and must
 #  never be logged verbatim, regardless of which subsystem they belong to.
@@ -50,6 +52,11 @@ if CLOWDER_ENABLED:
     KAFKA_BROKER = LoadedConfig.kafka.brokers[0]
     ANNOUNCE_TOPIC = os.getenv(
         "ANNOUNCE_TOPIC", KafkaTopics["platform.upload.announce"].name
+    )
+    # Existing deployments may not have this topic in their Clowder config yet.
+    _rhsm_topic = KafkaTopics.get(_rhsm_topic_name)
+    RHSM_TOPIC = os.getenv(
+        "RHSM_TOPIC", _rhsm_topic.name if _rhsm_topic else _rhsm_topic_name
     )
     INVENTORY_TOPIC = (
         os.getenv("INVENTORY_TOPIC")
@@ -96,6 +103,7 @@ else:
     KAFKA_BROKER = None
     BOOTSTRAP_SERVERS = os.getenv("BOOTSTRAP_SERVERS", "kafka:29092").split(",")
     ANNOUNCE_TOPIC = os.getenv("ANNOUNCE_TOPIC", "platform.upload.announce")
+    RHSM_TOPIC = os.getenv("RHSM_TOPIC", _rhsm_topic_name)
     INVENTORY_TOPIC = os.getenv("INVENTORY_TOPIC", "platform.inventory.host-ingress")
     VALIDATION_TOPIC = os.getenv("VALIDATION_TOPIC", "platform.upload.validation")
     TRACKER_TOPIC = os.getenv("TRACKER_TOPIC", "platform.payload-status")
@@ -189,10 +197,10 @@ BYPASS_PAYLOAD_EXPIRATION = os.getenv("BYPASS_PAYLOAD_EXPIRATION", "").lower() i
     "yes",
     "y",
 )
-# Comma-separated service headers this pod accepts (e.g. "advisor,compliance").
+# Comma-separated handler names this pod accepts (e.g. "advisor,compliance").
 # Unset, empty, whitespace-only, or a value with no valid entries after
-# stripping (e.g. "advisor,,  ,") all fail open to None (accept all handlers),
-# consistent with the unset case, rather than yielding an empty/malformed list.
+# stripping all fail open to None (accept all announce handlers).
+# The RHSM topic requires opting in to the rhsm handler on its own.
 ENABLED_HANDLERS = None
 _enabled_handlers_env = os.getenv("ENABLED_HANDLERS")
 if _enabled_handlers_env:
@@ -204,3 +212,7 @@ if _enabled_handlers_env:
     ENABLED_HANDLERS = _enabled_handlers_parsed or None
 else:
     ENABLED_HANDLERS = None
+
+RHSM_ONLY = "rhsm" in (ENABLED_HANDLERS or ())
+if RHSM_ONLY and set(ENABLED_HANDLERS or ()) != {"rhsm"}:
+    raise ValueError("ENABLED_HANDLERS=rhsm cannot be combined with other handlers")

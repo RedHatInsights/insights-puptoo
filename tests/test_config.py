@@ -4,7 +4,9 @@ RHINENG-29853 (TDD, this file) / RHINENG-27919 (implementation).
 """
 
 import importlib
+from types import SimpleNamespace
 
+import app_common_python
 import pytest
 
 
@@ -19,6 +21,8 @@ def _reload_config(monkeypatch, env_overrides):
 
 def _reset_env(monkeypatch):
     for var in [
+        "CLOWDER_ENABLED",
+        "RHSM_TOPIC",
         "MAX_HOSTS_PER_REP",
         "QPC_PROCESSING_ENABLED",
         "QPC_HOSTS_TRANSFORMATION_ENABLED",
@@ -89,6 +93,7 @@ def test_bypass_payload_expiration_default_false(monkeypatch):
 def test_enabled_handlers_default_none_accepts_all(monkeypatch):
     config_mod = _reload_config(monkeypatch, {})
     assert config_mod.ENABLED_HANDLERS is None
+    assert config_mod.RHSM_ONLY is False
 
 
 # --- Overrides via env var ---
@@ -181,6 +186,18 @@ def test_enabled_handlers_strips_whitespace(monkeypatch):
 def test_enabled_handlers_single_value(monkeypatch):
     config_mod = _reload_config(monkeypatch, {"ENABLED_HANDLERS": "qpc"})
     assert config_mod.ENABLED_HANDLERS == ["qpc"]
+    assert config_mod.RHSM_ONLY is False
+
+
+def test_rhsm_handler_runs_on_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
+    config_mod = _reload_config(monkeypatch, {"ENABLED_HANDLERS": " rhsm "})
+    assert config_mod.ENABLED_HANDLERS == ["rhsm"]
+    assert config_mod.RHSM_ONLY is True
+
+
+def test_rhsm_handler_cannot_be_combined(monkeypatch: pytest.MonkeyPatch) -> None:
+    with pytest.raises(ValueError, match="cannot be combined with other handlers"):
+        _reload_config(monkeypatch, {"ENABLED_HANDLERS": "qpc, rhsm"})
 
 
 def test_enabled_handlers_filters_empty_entries(monkeypatch):
@@ -233,6 +250,63 @@ def test_existing_config_variables_unaffected(monkeypatch):
     assert config_mod.GROUP_ID == "insights-puptoo"
     assert config_mod.INVENTORY_TOPIC == "platform.inventory.host-ingress"
     assert config_mod.KAFKA_PRODUCER_OVERRIDE_MAX_REQUEST_SIZE == 2097152
+
+
+def test_rhsm_topic_without_clowder(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert _reload_config(monkeypatch, {}).RHSM_TOPIC == (
+        "platform.upload-processor.rhsm-host-records"
+    )
+    assert _reload_config(monkeypatch, {"RHSM_TOPIC": "local-rhsm"}).RHSM_TOPIC == (
+        "local-rhsm"
+    )
+
+
+@pytest.mark.parametrize(
+    ("clowder_topic", "override", "expected"),
+    [
+        ("resolved-rhsm", None, "resolved-rhsm"),
+        (None, None, "platform.upload-processor.rhsm-host-records"),
+        ("resolved-rhsm", "override-rhsm", "override-rhsm"),
+    ],
+)
+def test_rhsm_topic_with_clowder(
+    monkeypatch: pytest.MonkeyPatch,
+    clowder_topic: str | None,
+    override: str | None,
+    expected: str,
+) -> None:
+    topics = {
+        name: SimpleNamespace(name=name)
+        for name in (
+            "platform.upload.announce",
+            "platform.inventory.host-ingress-p1",
+            "platform.upload.validation",
+            "platform.payload-status",
+        )
+    }
+    if clowder_topic is not None:
+        topics["platform.upload-processor.rhsm-host-records"] = SimpleNamespace(
+            name=clowder_topic
+        )
+    loaded_config = SimpleNamespace(
+        kafka=SimpleNamespace(brokers=[SimpleNamespace(hostname="kafka", port=9092)]),
+        metricsPort=8000,
+        logging=SimpleNamespace(cloudwatch=SimpleNamespace(logGroup="test")),
+        objectStore=SimpleNamespace(
+            hostname="minio",
+            port=9000,
+            tls=False,
+            buckets=[SimpleNamespace(requestedName="test", accessKey="", secretKey="")],
+        ),
+        inMemoryDb=SimpleNamespace(hostname="redis", port=6379),
+    )
+    monkeypatch.setattr(app_common_python, "LoadedConfig", loaded_config)
+    monkeypatch.setattr(app_common_python, "KafkaTopics", topics)
+    if override is not None:
+        monkeypatch.setenv("RHSM_TOPIC", override)
+
+    config_mod = _reload_config(monkeypatch, {"CLOWDER_ENABLED": "true"})
+    assert config_mod.RHSM_TOPIC == expected
 
 
 # --- RHINENG-30160: log_config() must not leak secrets at INFO ---

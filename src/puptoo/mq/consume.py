@@ -4,7 +4,7 @@ from ..utils import config
 from .auth import kafka_auth_config
 
 
-def init_consumer():
+def init_consumer() -> Consumer:
 
     connection_info = {
         "group.id": config.GROUP_ID,
@@ -19,5 +19,6 @@ def init_consumer():
 
     consumer = Consumer(connection_info)
 
-    consumer.subscribe([config.ANNOUNCE_TOPIC])
+    topic = config.RHSM_TOPIC if config.RHSM_ONLY else config.ANNOUNCE_TOPIC
+    consumer.subscribe([topic])
     return consumer
