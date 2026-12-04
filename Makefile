@@ -94,10 +94,6 @@ generate-rpm-lockfile: rpms.in.yaml
 generate-requirements-txt:
 	@if [ -f pyproject.toml ] && command -v uv >/dev/null 2>&1; then \
 		uv export --frozen --no-dev --no-emit-project -o requirements.txt; \
-	elif [ -f poetry.lock ]; then \
-		poetry export --format requirements.txt --output requirements.txt; \
-	elif [ -f Pipfile.lock ]; then \
-		pipenv requirements > requirements.txt; \
 	elif [ -f requirements.txt ]; then \
 		exit 0; \
 	else \
@@ -117,10 +113,6 @@ generate-requirements-txt:
 generate-requirements-dev-txt:
 	@if [ -f pyproject.toml ] && command -v uv >/dev/null 2>&1; then \
 		uv export --frozen --only-group dev --no-emit-project -o requirements-dev.txt; \
-	elif [ -f poetry.lock ]; then \
-		poetry export --only dev -o requirements-dev.txt; \
-	elif [ -f Pipfile.lock ]; then \
-		pipenv lock --dev-only -r > requirements-dev.txt; \
 	elif [ -f requirements-dev.txt ]; then \
 		exit 0; \
 	else \
