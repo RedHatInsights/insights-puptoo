@@ -11,4 +11,8 @@ RUN set -ex && if [ -e `which python3` ]; then ln -s `which python3` /usr/local/
 # RUN git clone -b 3.0 https://github.com/RedHatInsights/insights-core && \
 #     pip3 install ./insights-core
 
-RUN pip3 install --upgrade pip && pip3 install uv
+# Pin uv: py-pkg-deps-in-container.sh runs `uv sync`/`uv lock`/`uv export` in
+# this image against the bind-mounted repo, so an unpinned uv is rejected by
+# [tool.uv] required-version in pyproject.toml and `make generate-uv-lock`
+# fails. Keep in sync with pyproject.toml and generate_requirements_build.sh.
+RUN pip3 install --upgrade pip && pip3 install "uv==0.13.12"
