@@ -52,13 +52,13 @@ git commit -m "Add generated RPM lock files"
 To generate the Python requirements files (`requirements.txt`, `requirements-build.in`, `requirements-build.txt`), follow these steps to lock application and build dependencies.
 
 ### Step 1: Generate the `requirements.txt` File
-Run the `generate-requirements-txt` target to create `requirements.txt` from Poetry or Pipenv lock files.
+Run the `generate-requirements-txt` target to create `requirements.txt` from the `uv.lock` file.
 
 ```bash
 make generate-requirements-txt
 ```
 
-- **Input**: Uses `uv.lock`, `poetry.lock`, or `Pipfile.lock` if present; exits successfully if `requirements.txt` already exists.
+- **Input**: Uses `uv.lock`; exits successfully if `requirements.txt` already exists.
 - **Output**: Creates `requirements.txt` with application dependencies.
 - **Error**: Fails if no lock file is found and `requirements.txt` is missing.
 

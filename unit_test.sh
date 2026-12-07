@@ -2,7 +2,7 @@
 set -euo pipefail
 
 echo "### Installing dependencies with uv ..."
-uv sync
+uv sync --locked
 
 echo "### Running unit tests ..."
 uv run pytest tests/ --junitxml="${WORKSPACE:-.}/artifacts/junit-unit_tests.xml"

@@ -6,7 +6,10 @@ set -euo pipefail
 
 # Cap pip-tools to <7.6.1: 7.6.1 removed the `generate_hashes` arg from
 # OutputWriter, which pybuild-deps 0.5.0 (latest) still passes -> TypeError.
-pip3 install "pip-tools<7.6.1" pybuild-deps==0.5.0 uv
+# Pin uv: the `uv pip compile` below resolves from scratch with no lockfile to
+# defer to, so an unpinned uv can change the committed requirements-extras.txt.
+# Keep in sync with [tool.uv] required-version in pyproject.toml.
+pip3 install "pip-tools<7.6.1" pybuild-deps==0.5.0 "uv==0.13.12"
 # Pin pip to exactly 26.1.2: it is the CVE-2026-8643 floor AND the last pip
 # compatible with pip-tools 7.6.0. pip 26.2 removed `stdlib_pkgs` and made
 # `allow_editables` a required arg of make_requirement_preparer, breaking

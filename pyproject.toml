@@ -45,6 +45,16 @@ dev = [
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.uv]
+# Pin uv exactly. .hermetic_builds/generate_requirements_build.sh resolves
+# requirements-extras.txt with `uv pip compile`, which has no lockfile to defer
+# to, so a different uv there can produce a different committed file. uv exits
+# with an error on a mismatch, and astral-sh/setup-uv reads this value, so CI is
+# pinned by it too. Bump by hand: Renovate's pep621 manager does not track
+# required-version. Every image that runs uv must install this exact version:
+# keep Dockerfile.dev and .hermetic_builds/generate_requirements_build.sh in sync.
+required-version = "==0.13.12"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src"]
 
