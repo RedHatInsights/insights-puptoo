@@ -172,12 +172,13 @@ Failure example:
 | `QPC_PROCESSING_ENABLED` | `true` | Master switch for QPC report processing |
 | `QPC_HOSTS_TRANSFORMATION_ENABLED` | `true` | Enable host transformation logic for QPC reports |
 | `MAX_HOSTS_PER_REP` | `10000` | Maximum hosts per QPC report |
-| `SATELLITE_HOST_TTL` | `26280` | TTL (hours) for Satellite-sourced hosts. Read by the QPC modifier directly, not via `config.py` |
+| `SATELLITE_HOST_TTL` | `29` | Staleness TTL (hours) for Satellite-sourced QPC hosts. Read by the QPC modifier directly, not via `config.py` |
+| `DISCOVERY_HOST_TTL` | `29` | Staleness TTL (hours) for Discovery-sourced QPC hosts. Read by the QPC modifier directly, not via `config.py` |
 | `BYPASS_PAYLOAD_EXPIRATION` | `false` | Skip payload age validation on QPC reports |
 
-> **Note:** Discovery-sourced hosts use a hardcoded 26-hour TTL in the QPC modifier
-> (`modifiers/qpc/add_host_facts.py`). The `DISCOVERY_HOST_TTL` variable in `config.py`
-> is currently unused.
+> **Note:** 29 hours mirrors HBI's `CONVENTIONAL_TIME_TO_STALE_SECONDS` (104400) and
+> matches the yuptoo values this path replaced. Both are exposed as `deployment.yaml`
+> parameters, so either can be overridden per environment.
 
 ### Deployment Parameters (deployment.yaml)
 
@@ -192,6 +193,8 @@ parameters set via app-interface:
 | `QPC_ENABLED_HANDLERS` | `qpc` | Handler restriction for QPC deployment |
 | `QPC_INVENTORY_TOPIC` | `platform.inventory.host-ingress` | Inventory topic for QPC (standard priority) |
 | `QPC_KAFKA_CONSUMER_MAXPOLL_INTERVAL` | `1800000` | Max poll interval (ms) for QPC consumers |
+| `SATELLITE_HOST_TTL` | `29` | Staleness TTL (hours) for Satellite-sourced hosts, shared by both deployments |
+| `DISCOVERY_HOST_TTL` | `29` | Staleness TTL (hours) for Discovery-sourced hosts, shared by both deployments |
 
 ## Rollback Procedure
 
