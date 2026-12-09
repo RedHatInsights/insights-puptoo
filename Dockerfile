@@ -5,7 +5,7 @@ RUN ./configure --prefix=/usr && \
     make && \
     make install
 
-FROM registry.access.redhat.com/ubi9/ubi-minimal:9.9-1796160797
+FROM registry.access.redhat.com/ubi9/ubi-minimal:9.9-1796753429
 
 WORKDIR /app-root/
 
