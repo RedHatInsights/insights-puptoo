@@ -11,9 +11,8 @@ objects:
     envName: ${ENV_NAME}
     testing:
       iqePlugin: insights-upload-processor
-    optionalDependencies:
+    dependencies:
     - ingress
-    - storage-broker
     - host-inventory
     deployments:
     - name: processor
