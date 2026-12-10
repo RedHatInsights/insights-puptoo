@@ -15,20 +15,36 @@ SATELLITE_HOST_TTL = int(os.getenv("SATELLITE_HOST_TTL", "29"))
 DISCOVERY_HOST_TTL = int(os.getenv("DISCOVERY_HOST_TTL", "29"))
 
 
+_KNOWN_SOURCES = frozenset({"discovery", "satellite"})
+
+
+def _fold_source(source):
+    return (source or "").strip().lower()
+
+
 def _normalised_reporter(source):
     """Collapse the report source to the two values HBI expects.
 
     "source" comes straight from the uploaded metadata.json and is not
     validated, so without this an arbitrary customer-supplied string reaches
     HBI's reporter field. Mirrors the yuptoo behaviour this path replaced.
+
+    Matching is case-insensitive: Satellite ships title-case "Satellite" and
+    Discovery ships lowercase "discovery", confirmed with Mirek Dlugosz on
+    2026-12-10. IoP casing is not known, so do not rely on it. Passing the raw
+    value through is what split HBI's reporter into "Satellite" and
+    "satellite" on 2026-11-09 (RHINENG-34999).
     """
-    return "discovery" if source == "discovery" else "satellite"
+    return "discovery" if _fold_source(source) == "discovery" else "satellite"
 
 
 class AddHostFacts(Modifier):
     def get_stale_time(self, request_obj):
-        source = request_obj.get("source", "")
-        if source == "satellite":
+        # Key the TTL off the same value HBI is told, not off a second
+        # comparison against the raw source. The two defaults are equal, so a
+        # divergence would stay invisible until one is overridden via the
+        # deployment parameters this change introduces.
+        if _normalised_reporter(request_obj.get("source")) == "satellite":
             ttl = SATELLITE_HOST_TTL
         else:
             ttl = DISCOVERY_HOST_TTL
@@ -38,7 +54,20 @@ class AddHostFacts(Modifier):
     def run(self, host, transformed_obj, **kwargs):
         request_obj = kwargs.get("request_obj", {})
 
-        host["reporter"] = _normalised_reporter(request_obj.get("source"))
+        source = request_obj.get("source")
+        if _fold_source(source) not in _KNOWN_SOURCES:
+            # Backwards compatible on purpose: an unknown source still reports
+            # as "satellite" rather than being rejected, but it is logged so
+            # the values actually arriving can be reviewed. Agreed with Mirek
+            # Dlugosz, 2026-12-10. Known values are folded first, so routine
+            # title-case "Satellite" traffic does not log.
+            logger.warning(
+                "Unrecognised QPC report source %r on host %s; reporting as "
+                "'satellite'. Expected 'discovery' or 'satellite'.",
+                source,
+                host.get("yupana_host_id"),
+            )
+        host["reporter"] = _normalised_reporter(source)
         host["org_id"] = request_obj.get("org_id")
         host["stale_timestamp"] = self.get_stale_time(request_obj)
 
@@ -71,6 +100,17 @@ class AddHostFacts(Modifier):
             },
         }
         host_facts = host.get("facts") or []
+        if not isinstance(host_facts, list):
+            # has_canonical_facts does not inspect "facts", and the modifier
+            # loop has no per-host error handling, so raising here would drop
+            # every remaining host in the slice rather than just this one.
+            logger.warning(
+                "Discarding malformed 'facts' of type %s on host %s; "
+                "HBI expects a list of namespace entries.",
+                type(host_facts).__name__,
+                host.get("yupana_host_id"),
+            )
+            host_facts = []
         host_facts.append(facts)
         host["facts"] = host_facts
         transformed_obj["modified"].append("facts")
