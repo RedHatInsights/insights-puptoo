@@ -98,6 +98,10 @@ objects:
             value: ${PUPTOO_QPC_PROCESSING_ENABLED}
           - name: QPC_HOSTS_TRANSFORMATION_ENABLED
             value: ${PUPTOO_QPC_HOSTS_TRANSFORMATION_ENABLED}
+          - name: SATELLITE_HOST_TTL
+            value: ${SATELLITE_HOST_TTL}
+          - name: DISCOVERY_HOST_TTL
+            value: ${DISCOVERY_HOST_TTL}
           - name: KAFKA_CONSUMER_MAXPOLL_INTERVAL
             value: ${KAFKA_CONSUMER_MAXPOLL_INTERVAL}
         resources:
@@ -190,6 +194,10 @@ objects:
             value: ${QPC_PROCESSING_ENABLED}
           - name: QPC_HOSTS_TRANSFORMATION_ENABLED
             value: ${QPC_HOSTS_TRANSFORMATION_ENABLED}
+          - name: SATELLITE_HOST_TTL
+            value: ${SATELLITE_HOST_TTL}
+          - name: DISCOVERY_HOST_TTL
+            value: ${DISCOVERY_HOST_TTL}
           - name: KAFKA_CONSUMER_MAXPOLL_INTERVAL
             value: ${QPC_KAFKA_CONSUMER_MAXPOLL_INTERVAL}
         resources:
@@ -386,3 +394,12 @@ parameters:
 - description: Enable QPC hosts transformation logic
   name: QPC_HOSTS_TRANSFORMATION_ENABLED
   value: "true"
+# Host staleness TTLs for the QPC path, in hours. 29 mirrors HBI's
+# CONVENTIONAL_TIME_TO_STALE_SECONDS (104400) and matches the yuptoo values.
+# Shared by both deployments; the semantics do not differ between them.
+- description: Staleness TTL in hours for Satellite-sourced QPC hosts
+  name: SATELLITE_HOST_TTL
+  value: "29"
+- description: Staleness TTL in hours for Discovery-sourced QPC hosts
+  name: DISCOVERY_HOST_TTL
+  value: "29"
