@@ -260,7 +260,7 @@ wheels = [
 
 [[package]]
 name = "insights-core"
-version = "3.8.2"
+version = "3.8.8"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cachecontrol", extra = ["filecache", "redis"] },
@@ -272,9 +272,9 @@ dependencies = [
     { name = "requests" },
     { name = "rpm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/0f/24/0836bbc24d0da018fea8e2ee11e80e9d572261c22e6274a2fcace1825ff7/insights_core-3.8.2.tar.gz", hash = "sha256:260219117e918b8f310eae5d9d62a8855b7a018ad5064043e9a8798f88fd8e9d", size = 1981182, upload-time = "2026-09-27T10:59:27.421Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ce/b5/37a3005863c4df97f3483754a2cbedf52c3a5ec2c1ab2c3f59240dffa4a7/insights_core-3.8.8.tar.gz", hash = "sha256:2df06c051eac696a91e16bbcec014ad7cd1f4d328c8834c9071e60ec018710bc", size = 2011176, upload-time = "2026-11-20T12:16:02.921Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1a/5f/174c9f6fac1ce1d77238b3e1eaefbe9a7266ba4597f8f8223ca217f844b7/insights_core-3.8.2-py3-none-any.whl", hash = "sha256:e0d2b5680d2a6259e7f58e4d10d3238ba9694ccd833d3a9e885df4a1b6581050", size = 2568740, upload-time = "2026-09-27T10:58:47.306Z" },
+    { url = "https://files.pythonhosted.org/packages/44/38/2902c53acf03fecd068d8006913d1e88d492c17d106c66e90644ea9459c7/insights_core-3.8.8-py3-none-any.whl", hash = "sha256:c624b6f3c1ddb38cd4b75da7366c154477388858d993d30eb64f075232abba7c", size = 2599548, upload-time = "2026-11-20T12:15:58.447Z" },
 ]
 
 [[package]]
@@ -316,7 +316,7 @@ requires-dist = [
     { name = "argon2-cffi-bindings", specifier = "<26" },
     { name = "cachecontrol", specifier = "<0.14.4" },
     { name = "confluent-kafka", specifier = "==2.16.1" },
-    { name = "insights-core", specifier = "==3.8.2" },
+    { name = "insights-core", specifier = "==3.8.8" },
     { name = "logstash-formatter", specifier = ">=0.5.17,<0.6.0" },
     { name = "minio", specifier = ">=7.2.15,<8.0.0" },
     { name = "opentelemetry-api", specifier = "~=1.44.0" },
