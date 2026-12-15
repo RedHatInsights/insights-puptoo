@@ -24,6 +24,17 @@ class TransformInstalledPackages(Modifier):
         msg_size = sys.getsizeof(json.dumps(host))
         if msg_size > KAFKA_PRODUCER_OVERRIDE_MAX_REQUEST_SIZE:
             del sp["installed_packages"]
+            tags = host.get("tags")
+            if not isinstance(tags, list):
+                tags = []
+            tags.append(
+                {
+                    "namespace": "report_slice_preprocessor",
+                    "key": "package_list_truncated",
+                    "value": "True",
+                }
+            )
+            host["tags"] = tags
             transformed_obj["removed"].append("installed_packages")
             return
 
