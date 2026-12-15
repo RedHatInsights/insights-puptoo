@@ -1,4 +1,4 @@
-FROM registry.access.redhat.com/ubi9/s2i-base:9.9-1796922427 AS kafka_build
+FROM registry.access.redhat.com/ubi9/s2i-base:9.9-1797239071 AS kafka_build
 USER 0
 ADD librdkafka .
 RUN ./configure --prefix=/usr && \
