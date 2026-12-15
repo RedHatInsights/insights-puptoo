@@ -77,3 +77,23 @@ def test_modify_installed_packages():
         in transformed_obj["removed"][0]
     )
     assert "installed_packages" not in host["system_profile"]
+
+
+def test_installed_packages_without_arch_has_no_none_suffix():
+    host = {
+        "system_profile": {
+            "installed_packages": [
+                "gpg-pubkey-fd431d51-4ae0493b",
+                "bash-5.1.8-6.el9.x86_64",
+            ]
+        },
+        "tags": [],
+    }
+    transformed_obj = {"removed": [], "modified": [], "missing_data": []}
+    TransformInstalledPackages().run(host, transformed_obj)
+    assert transformed_obj["removed"] == []
+    assert host["system_profile"]["installed_packages"] == [
+        "gpg-pubkey-0:fd431d51-4ae0493b",
+        "bash-0:5.1.8-6.el9.x86_64",
+    ]
+    assert not any("None" in p for p in host["system_profile"]["installed_packages"])

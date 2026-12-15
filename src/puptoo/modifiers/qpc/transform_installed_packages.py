@@ -32,9 +32,12 @@ class TransformInstalledPackages(Modifier):
             for pkg in installed_packages:
                 rpm = InstalledRpm.from_package(pkg)
                 epoch = rpm.epoch if rpm.epoch is not None else "0"
-                new_packages.append(
-                    f"{rpm.name}-{epoch}:{rpm.version}-{rpm.release}.{rpm.arch}"
-                )
+                nevra = f"{rpm.name}-{epoch}:{rpm.version}-{rpm.release}"
+                # Arch-less packages (e.g. gpg-pubkey) have arch=None; emit
+                # them without a suffix, as `rpm -qa` does, never ".None".
+                if rpm.arch:
+                    nevra = f"{nevra}.{rpm.arch}"
+                new_packages.append(nevra)
             sp["installed_packages"] = new_packages
             transformed_obj["modified"].append(
                 "installed_packages: prepending default epoch of 0 when missing"
