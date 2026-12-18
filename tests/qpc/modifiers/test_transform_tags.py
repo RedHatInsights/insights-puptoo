@@ -95,3 +95,21 @@ def test_transform_tags_250_char():
     }
     assert host == result
     assert "tags" in transformed_obj["modified"]
+
+
+def test_transform_tags_250_char_non_string_value():
+    host = {
+        "tags": [
+            {"namespace": "ns", "key": "list", "value": ["a" * 100] * 3},
+            {"namespace": "ns", "key": "int", "value": 10**300},
+            {"namespace": "ns", "key": "ok", "value": 5},
+        ]
+    }
+    transformed_obj = {"removed": [], "modified": [], "missing_data": []}
+    TransformTags().run(host, transformed_obj)
+    assert [t["value"] for t in host["tags"]] == [
+        "Original value exceeds 250 characters.",
+        "Original value exceeds 250 characters.",
+        "5",
+    ]
+    assert "tags" in transformed_obj["modified"]

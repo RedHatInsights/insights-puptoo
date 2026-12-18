@@ -16,14 +16,19 @@ class TransformTags(Modifier):
                 continue
 
             if isinstance(value, bool):
-                tag["value"] = str(value).lower()
+                value = str(value).lower()
                 modified = True
             elif not isinstance(value, str):
-                tag["value"] = str(value)
+                value = str(value)
                 modified = True
-            elif len(value) > _MAX_TAG_VALUE_LENGTH:
-                tag["value"] = "Original value exceeds 250 characters."
+
+            # The cap applies to every value after coercion, whatever its
+            # source type, as in yuptoo.
+            if len(value) > _MAX_TAG_VALUE_LENGTH:
+                value = f"Original value exceeds {_MAX_TAG_VALUE_LENGTH} characters."
                 modified = True
+
+            tag["value"] = value
 
         if modified:
             transformed_obj["modified"].append("tags")
