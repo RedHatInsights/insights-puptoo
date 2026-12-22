@@ -60,13 +60,13 @@ arches:
     name: glibc-headers
     evr: 2.34-290.el9_9.3
     sourcerpm: glibc-2.34-290.el9_9.3.src.rpm
-  - url: https://cdn-ubi.redhat.com/content/public/ubi/dist/ubi9/9/x86_64/appstream/os/Packages/k/kernel-headers-5.14.0-741.37.1.el9_9.x86_64.rpm
+  - url: https://cdn-ubi.redhat.com/content/public/ubi/dist/ubi9/9/x86_64/appstream/os/Packages/k/kernel-headers-5.14.0-741.38.1.el9_9.x86_64.rpm
     repoid: ubi-9-for-x86_64-appstream-rpms
-    size: 2863789
-    checksum: sha256:eec874a5fb77d3359dc21c02a5f1934b06bc1e93229370d29ce7f53f4070b6c4
+    size: 2870113
+    checksum: sha256:c3f75624ea4d69e64f48c68d12e87b415d53e504e0b20d2c4e184bc761a5c79e
     name: kernel-headers
-    evr: 5.14.0-741.37.1.el9_9
-    sourcerpm: kernel-5.14.0-741.37.1.el9_9.src.rpm
+    evr: 5.14.0-741.38.1.el9_9
+    sourcerpm: kernel-5.14.0-741.38.1.el9_9.src.rpm
   - url: https://cdn-ubi.redhat.com/content/public/ubi/dist/ubi9/9/x86_64/appstream/os/Packages/k/keyutils-libs-devel-1.6.3-1.el9.x86_64.rpm
     repoid: ubi-9-for-x86_64-appstream-rpms
     size: 66082
